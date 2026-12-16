@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self' https://cdn.sheetjs.com; style-src 'self'; img-src 'self' data:; form-action 'none'; base-uri 'none'"
+    />
+    <title>Jornada · Mi semana</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script
+      defer
+      src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"
+      crossorigin="anonymous"
+      integrity="sha384-EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT"
+    ></script>
+    <script defer src="app.js"></script>
+  </head>
+  <body>
+    <header>
+      <nav>
+        <strong><i data-icon="logo"></i>Jornada</strong
+        ><span><i data-icon="lock"></i> Datos locales</span
+        ><button id="settings"><i data-icon="gear"></i>Configuración</button>
+      </nav>
+    </header>
+    <main>
+      <div class="line">
+        <h1>Mi semana</h1>
+        <button class="link" id="sample">Ver ejemplo →</button>
+      </div>
+      <section class="source">
+        <button id="drop">
+          <svg width="55" height="56" viewBox="0 0 55 56" aria-hidden="true">
+            <rect
+              x="14"
+              y="6"
+              width="36"
+              height="44"
+              rx="5"
+              fill="#a2e1cd"
+              transform="rotate(10 32 28)"
+            />
+            <rect
+              x="10"
+              y="5"
+              width="35"
+              height="44"
+              rx="5"
+              fill="#fff"
+              stroke="#148671"
+              stroke-width="2"
+            />
+            <path
+              stroke="#65bba3"
+              stroke-width="2"
+              d="M17 15h21M29 23h9m-9 7h9m-9 7h9"
+            />
+            <rect x="1" y="20" width="24" height="24" rx="5" fill="#10816b" />
+            <path d="M9 26l8 12m0-12L9 38" stroke="white" stroke-width="3" />
+          </svg>
+          <span
+            ><b id="filename">Importar horario</b
+            ><small
+              >Arrastra tu Excel aquí o <u>elige un archivo .xlsx</u></small
+            ></span
+          >
+        </button>
+        <input hidden id="file" type="file" accept=".xlsx" />
+        <div>
+          <label for="employee">Empleado</label
+          ><input
+            type="search"
+            id="filter"
+            placeholder="Buscar por nombre"
+            aria-label="Buscar por nombre"
+            hidden
+          /><select id="employee" disabled>
+            <option>Primero importa tu horario</option></select
+          ><small id="info">El archivo se procesa en este navegador.</small>
+        </div>
+      </section>
+      <p id="warning" role="alert"></p>
+      <div id="cards"></div>
+      <section class="detail">
+        <div class="line">
+          <h2>Detalle diario</h2>
+          <div class="actions">
+            <button id="copy" disabled>
+              <i data-icon="copy"></i>Copiar resumen</button
+            ><button id="excel" class="primary" disabled>
+              <i data-icon="down"></i>Exportar Excel
+            </button>
+          </div>
+        </div>
+        <div class="scroll">
+          <table>
+            <thead></thead>
+            <tbody></tbody>
+            <tfoot></tfoot>
+          </table>
+        </div>
+        <p>
+          Horas en formato h:mm. Las nocturnas ya están incluidas en las
+          normales o extras. El pago es una estimación.
+        </p>
+      </section>
+      <details>
+        <summary>¿Cómo se calculan las horas?</summary>
+        <p>
+          Las salidas anteriores a la entrada pasan al día siguiente. El
+          descanso se descuenta del final del turno solo si se supera el umbral.
+          Las horas netas que exceden el límite diario son extras. Cada turno se
+          asigna al día de entrada, incluso si cruza medianoche.
+        </p>
+        <p>
+          Los días de descanso y festivos marcados se pagan íntegramente como
+          extras especiales. El recargo nocturno se aplica a las horas normales
+          de noche. Las extras nocturnas usan solo la tarifa especial.
+          Desactivar el recargo conserva la clasificación nocturna. El total
+          suma los importes diarios redondeados a centavos.
+        </p>
+        <p>
+          Dos ceros o dos celdas vacías indican día libre. Las otras sedes y los
+          registros incompletos suman cero. Revisa los avisos antes de usar el
+          resultado.
+        </p>
+      </details>
+      <button class="link" id="clear">
+        Borrar datos locales y cerrar horario
+      </button>
+    </main>
+    <dialog id="panel">
+      <form id="rules">
+        <div class="line">
+          <h2>Configuración</h2>
+          <button type="button" id="close" aria-label="Cerrar">×</button>
+        </div>
+        <p>
+          Valores de referencia. Los cambios válidos se guardan en este
+          navegador para el empleado seleccionado.
+        </p>
+        <label
+          >Esquema de pago<select id="mode">
+            <option value="hours">Solo horas</option>
+            <option value="monthly">Sueldo mensual</option>
+            <option value="direct">Valor por hora</option>
+          </select></label
+        >
+        <div id="fields"></div>
+        <h3>Días de descanso habitual</h3>
+        <div class="week" id="rest"></div>
+        <h3>Festivos de esta semana</h3>
+        <div class="week" id="holidays"></div>
+        <p>
+          Los festivos se borran al cambiar de archivo. El JSON incluye tus
+          tarifas.
+        </p>
+        <div class="actions">
+          <button type="button" id="reset">Restablecer</button
+          ><button type="button" id="json">Exportar JSON</button
+          ><button class="primary">Guardar configuración</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="manual">
+      <h2>Resumen para copiar</h2>
+      <textarea readonly rows="12"></textarea><button>Cerrar</button>
+    </dialog>
+    <div role="status" id="toast"></div>
+  </body>
+</html>
