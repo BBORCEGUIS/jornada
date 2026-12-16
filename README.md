@@ -4,7 +4,7 @@
 2. Elige tu nombre.
 3. Escribe cuánto te pagan por una hora extra. El total se actualiza al instante. Puedes dejar la tarifa vacía para ver solo las horas.
 
-En **Mi jornada** puedes cambiar las 8 horas normales por día y los 30 minutos de pausa que se restan en turnos de más de 6 horas. De forma predeterminada, todos los días se calculan igual. Marca un día para que todas sus horas trabajadas cuenten como extra.
+En **Mi jornada** puedes cambiar las horas de trabajo y los minutos de comida. Con 8 horas de trabajo y 30 minutos de comida, si entras a las 08:00, las horas extra empiezan a las 16:30. Si sales a las 17:00, sumas 30 minutos extra. La regla es igual todos los días.
 
 Se suman los minutos que superan la jornada de cada día. Los días cortos no restan horas extra. Cada turno pertenece al día de entrada, incluso si termina al día siguiente. El importe se redondea una vez al final de la semana. Solo incluye las horas extra a la tarifa indicada.
 

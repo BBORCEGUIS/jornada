@@ -8,14 +8,14 @@
       content="default-src 'none'; script-src 'self' https://cdn.sheetjs.com; style-src 'self'; img-src 'self' data:; form-action 'none'; base-uri 'none'"
     />
     <title>Jornada · Mis horas extra</title>
-    <link rel="stylesheet" href="styles.css?v=2" />
+    <link rel="stylesheet" href="styles.css?v=3" />
     <script
       defer
       src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"
       crossorigin="anonymous"
       integrity="sha384-EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT"
     ></script>
-    <script defer src="app.js?v=2"></script>
+    <script defer src="app.js?v=3"></script>
   </head>
   <body>
     <header>
@@ -135,9 +135,9 @@
           <h2>Mi jornada</h2>
           <button type="button" id="close" aria-label="Cerrar">×</button>
         </div>
-        <p>Elige cuándo empiezan a contar tus horas extra.</p>
+
         <label
-          >Horas normales por día<input
+          >Horas de trabajo al día<input
             id="limit"
             type="number"
             min="0"
@@ -146,27 +146,14 @@
             required
         /></label>
         <label
-          >Minutos de descanso sin pago<input
+          >Minutos de comida<input
             id="minutes"
             type="number"
             min="0"
             max="1440"
-            required /></label
-        ><small>Escribe 0 si te pagan el descanso.</small>
-        <label id="when"
-          >Descontar solo si trabajas más de estas horas<input
-            id="threshold"
-            type="number"
-            min="0"
-            max="24"
-            step="any"
             required
         /></label>
-        <h3>¿Hay días en que todo cuenta como extra?</h3>
-        <p>
-          Marca solo los que correspondan. Puedes dejarlos todos sin marcar.
-        </p>
-        <div class="week" id="rest"></div>
+        <p id="preview" aria-live="polite"></p>
         <div class="actions">
           <button type="button" id="reset">Restablecer</button
           ><button class="primary">Guardar</button>
