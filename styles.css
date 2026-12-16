@@ -429,3 +429,108 @@ input[type="checkbox"] {
     font-size: 27px;
   }
 }
+
+.price {
+  display: flex;
+  align-items: center;
+  position: relative;
+}
+.price span {
+  position: absolute;
+  left: 14px;
+  top: 15px;
+  color: var(--green);
+  font-weight: 700;
+}
+#price {
+  padding-left: 32px;
+  font-size: 16px;
+}
+#price[aria-invalid="true"] {
+  border-color: #a94b00;
+}
+#price:disabled {
+  background: #f6f8fa;
+}
+.note {
+  color: var(--muted);
+  font-size: 14px;
+  margin: -10px 0 16px;
+}
+.note button {
+  display: inline;
+  margin-left: 6px;
+}
+.metric b {
+  font-size: 34px;
+}
+.metric:nth-child(2) b,
+td:last-child {
+  color: var(--green);
+  font-weight: 700;
+}
+.metric:nth-child(2) {
+  border: 1px solid #b1dfd1;
+  background: #effaf5;
+}
+#rules > label {
+  margin-top: 14px;
+}
+#rules .actions {
+  justify-content: space-between;
+}
+#rest {
+  margin: 16px 0;
+  gap: 14px;
+}
+@media (max-width: 900px) {
+  .source {
+    display: grid;
+    grid-template-columns: 100%;
+    gap: 14px;
+  }
+}
+@media (max-width: 600px) {
+  h1 {
+    font-size: 23px;
+  }
+  .metric b {
+    font-size: 23px;
+  }
+  .metric div {
+    align-items: flex-start;
+  }
+  .metric i {
+    display: none;
+  }
+  .metric small {
+    font-size: 12px;
+  }
+  td,
+  th {
+    font-size: 13px;
+    padding: 9px 6px;
+  }
+  tr > :last-child {
+    padding-right: 10px;
+  }
+  #cards {
+    margin: 14px 0 20px;
+  }
+  .note {
+    font-size: 13px;
+  }
+  #drop {
+    min-height: 76px;
+  }
+  .source {
+    gap: 10px;
+    margin: 12px 0;
+  }
+  .metric {
+    padding: 12px;
+  }
+  main {
+    padding-top: 12px;
+  }
+}

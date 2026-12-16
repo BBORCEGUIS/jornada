@@ -7,27 +7,27 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'none'; script-src 'self' https://cdn.sheetjs.com; style-src 'self'; img-src 'self' data:; form-action 'none'; base-uri 'none'"
     />
-    <title>Jornada · Mi semana</title>
-    <link rel="stylesheet" href="styles.css" />
+    <title>Jornada · Mis horas extra</title>
+    <link rel="stylesheet" href="styles.css?v=2" />
     <script
       defer
       src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"
       crossorigin="anonymous"
       integrity="sha384-EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT"
     ></script>
-    <script defer src="app.js"></script>
+    <script defer src="app.js?v=2"></script>
   </head>
   <body>
     <header>
       <nav>
         <strong><i data-icon="logo"></i>Jornada</strong
         ><span><i data-icon="lock"></i> Datos locales</span
-        ><button id="settings"><i data-icon="gear"></i>Configuración</button>
+        ><button id="settings"><i data-icon="gear"></i>Mi jornada</button>
       </nav>
     </header>
     <main>
       <div class="line">
-        <h1>Mi semana</h1>
+        <h1>Mis horas extra</h1>
         <button class="link" id="sample">Ver ejemplo →</button>
       </div>
       <section class="source">
@@ -61,7 +61,7 @@
             <path d="M9 26l8 12m0-12L9 38" stroke="white" stroke-width="3" />
           </svg>
           <span
-            ><b id="filename">Importar horario</b
+            ><b id="filename">Sube tu horario</b
             ><small
               >Arrastra tu Excel aquí o <u>elige un archivo .xlsx</u></small
             ></span
@@ -69,7 +69,7 @@
         </button>
         <input hidden id="file" type="file" accept=".xlsx" />
         <div>
-          <label for="employee">Empleado</label
+          <label for="employee">Elige tu nombre</label
           ><input
             type="search"
             id="filter"
@@ -80,10 +80,29 @@
             <option>Primero importa tu horario</option></select
           ><small id="info">El archivo se procesa en este navegador.</small>
         </div>
+        <div>
+          <label for="price">¿Cuánto te pagan por hora extra?</label>
+          <div class="price">
+            <span>$</span
+            ><input
+              id="price"
+              type="text"
+              inputmode="decimal"
+              placeholder="Ej. 4,50"
+              autocomplete="off"
+              disabled
+            />
+          </div>
+          <small id="hint">Primero elige tu nombre.</small>
+        </div>
       </section>
       <p id="warning" role="alert"></p>
-      <div id="cards"></div>
-      <section class="detail">
+      <div id="cards" aria-live="polite"></div>
+      <div class="note">
+        <span id="basis"></span>
+        <button id="adjust" class="link">Cambiar</button>
+      </div>
+      <section class="detail" hidden>
         <div class="line">
           <h2>Detalle diario</h2>
           <div class="actions">
@@ -102,31 +121,10 @@
           </table>
         </div>
         <p>
-          Horas en formato h:mm. Las nocturnas ya están incluidas en las
-          normales o extras. El pago es una estimación.
+          El pago se calcula con todos los minutos extra de la semana. Los
+          turnos de otra sede o incompletos suman cero.
         </p>
       </section>
-      <details>
-        <summary>¿Cómo se calculan las horas?</summary>
-        <p>
-          Las salidas anteriores a la entrada pasan al día siguiente. El
-          descanso se descuenta del final del turno solo si se supera el umbral.
-          Las horas netas que exceden el límite diario son extras. Cada turno se
-          asigna al día de entrada, incluso si cruza medianoche.
-        </p>
-        <p>
-          Los días de descanso y festivos marcados se pagan íntegramente como
-          extras especiales. El recargo nocturno se aplica a las horas normales
-          de noche. Las extras nocturnas usan solo la tarifa especial.
-          Desactivar el recargo conserva la clasificación nocturna. El total
-          suma los importes diarios redondeados a centavos.
-        </p>
-        <p>
-          Dos ceros o dos celdas vacías indican día libre. Las otras sedes y los
-          registros incompletos suman cero. Revisa los avisos antes de usar el
-          resultado.
-        </p>
-      </details>
       <button class="link" id="clear">
         Borrar datos locales y cerrar horario
       </button>
@@ -134,33 +132,44 @@
     <dialog id="panel">
       <form id="rules">
         <div class="line">
-          <h2>Configuración</h2>
+          <h2>Mi jornada</h2>
           <button type="button" id="close" aria-label="Cerrar">×</button>
         </div>
-        <p>
-          Valores de referencia. Los cambios válidos se guardan en este
-          navegador para el empleado seleccionado.
-        </p>
+        <p>Elige cuándo empiezan a contar tus horas extra.</p>
         <label
-          >Esquema de pago<select id="mode">
-            <option value="hours">Solo horas</option>
-            <option value="monthly">Sueldo mensual</option>
-            <option value="direct">Valor por hora</option>
-          </select></label
-        >
-        <div id="fields"></div>
-        <h3>Días de descanso habitual</h3>
-        <div class="week" id="rest"></div>
-        <h3>Festivos de esta semana</h3>
-        <div class="week" id="holidays"></div>
+          >Horas normales por día<input
+            id="limit"
+            type="number"
+            min="0"
+            max="24"
+            step="any"
+            required
+        /></label>
+        <label
+          >Minutos de descanso sin pago<input
+            id="minutes"
+            type="number"
+            min="0"
+            max="1440"
+            required /></label
+        ><small>Escribe 0 si te pagan el descanso.</small>
+        <label id="when"
+          >Descontar solo si trabajas más de estas horas<input
+            id="threshold"
+            type="number"
+            min="0"
+            max="24"
+            step="any"
+            required
+        /></label>
+        <h3>¿Hay días en que todo cuenta como extra?</h3>
         <p>
-          Los festivos se borran al cambiar de archivo. El JSON incluye tus
-          tarifas.
+          Marca solo los que correspondan. Puedes dejarlos todos sin marcar.
         </p>
+        <div class="week" id="rest"></div>
         <div class="actions">
           <button type="button" id="reset">Restablecer</button
-          ><button type="button" id="json">Exportar JSON</button
-          ><button class="primary">Guardar configuración</button>
+          ><button class="primary">Guardar</button>
         </div>
       </form>
     </dialog>

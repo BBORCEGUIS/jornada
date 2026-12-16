@@ -34,87 +34,8 @@ const icon = (key) =>
 document
   .querySelectorAll("[data-icon]")
   .forEach((e) => (e.innerHTML = icon(e.dataset.icon)));
-const defaults = {
-  mode: "hours",
-  salary: 0,
-  divisor: 240,
-  rate: 0,
-  limit: 8,
-  meal: true,
-  minutes: 30,
-  threshold: 6,
-  dayPct: 50,
-  special: 100,
-  bonus: true,
-  pct: 25,
-  start: "19:00",
-  end: "06:00",
-  rest: [5, 6],
-};
-const fields = [
-  ["salary", "Sueldo mensual ($)"],
-  ["divisor", "Divisor mensual (h)"],
-  ["rate", "Valor por hora ($)"],
-  ["Jornada y descanso"],
-  ["limit", "Horas ordinarias por día"],
-  ["meal", "Descontar tiempo de comida o descanso"],
-  ["minutes", "Minutos a descontar"],
-  ["threshold", "Solo si el turno supera (h)"],
-  ["Recargos"],
-  ["dayPct", "Extra diurna (%)"],
-  ["special", "Extra nocturna, festiva o de descanso (%)"],
-  ["bonus", "Aplicar recargo nocturno ordinario"],
-  ["pct", "Recargo nocturno (%)"],
-  ["Franja nocturna"],
-  ["start", "Desde"],
-  ["end", "Hasta"],
-];
-for (const [key, label] of fields) {
-  const type = typeof defaults[key];
-  $("fields").insertAdjacentHTML(
-    "beforeend",
-    label
-      ? "<label>" +
-          label +
-          '<input required id="' +
-          key +
-          '" ' +
-          (type === "number"
-            ? 'type="number" min="' +
-              (key === "divisor" ? "0.01" : "0") +
-              '" step="' +
-              (key === "minutes" ? "1" : "any") +
-              '"'
-            : type === "boolean"
-              ? 'type="checkbox"'
-              : 'type="time"') +
-          "></label>"
-      : "<h3>" + key + "</h3>",
-  );
-  if (type === "boolean") {
-    $(key).required = false;
-    $(key).parentNode.prepend($(key));
-  }
-}
-for (const id of ["rest", "holidays"])
-  $(id).innerHTML = days
-    .map(
-      (d, i) =>
-        '<label title="' +
-        d +
-        '"><input type="checkbox" value="' +
-        i +
-        '">' +
-        d.slice(0, 3) +
-        "</label>",
-    )
-    .join("");
-const group = (id) => Array.from($(id).querySelectorAll("input"));
-const checked = (id) =>
-  group(id)
-    .filter((e) => e.checked)
-    .map((e) => +e.value);
-const storageKey = "jornada.v1";
+const defaults = { limit: 8, minutes: 30, threshold: 6, rest: [], price: "" };
+const storageKey = "jornada.extras.v2";
 let saved = { profiles: {} },
   people = [],
   person = null,
@@ -126,6 +47,13 @@ let saved = { profiles: {} },
 try {
   saved = JSON.parse(localStorage.getItem(storageKey)) || saved;
 } catch {}
+$("rest").innerHTML = days
+  .map(
+    (d, i) =>
+      '<label><input type="checkbox" value="' + i + '">' + d + "</label>",
+  )
+  .join("");
+const checks = Array.from($("rest").querySelectorAll("input"));
 function save() {
   if (demo) return;
   if (person) {
@@ -134,99 +62,59 @@ function save() {
   } else saved.base = rules;
   try {
     localStorage.setItem(storageKey, JSON.stringify(saved));
-    return true;
   } catch {
-    $("warning").textContent =
-      "Sin almacenamiento local. Exporta tu configuración antes de cerrar.";
-    return false;
+    $("warning").textContent = "Los cambios solo durarán esta sesión.";
   }
 }
 function toast(msg) {
   clearTimeout(timer);
   $("toast").textContent = msg;
-  timer = setTimeout(() => ($("toast").textContent = ""), 3200);
-}
-function visibility() {
-  for (const [id, show] of Object.entries({
-    salary: $("mode").value === "monthly",
-    divisor: $("mode").value === "monthly",
-    rate: $("mode").value === "direct",
-    minutes: $("meal").checked,
-    threshold: $("meal").checked,
-    pct: $("bonus").checked,
-  })) {
-    $(id).parentNode.hidden = !show;
-    $(id).disabled = !show;
-  }
-  $("end").setCustomValidity(
-    $("start").value === $("end").value ? "Elige dos horas diferentes." : "",
-  );
+  timer = setTimeout(() => ($("toast").textContent = ""), 3000);
 }
 function loadRules(data) {
   rules = { ...defaults, ...data };
-  for (const [id, val] of Object.entries(rules)) {
-    if (id === "rest")
-      group(id).forEach((e) => (e.checked = val.includes(+e.value)));
-    else $(id)[typeof val === "boolean" ? "checked" : "value"] = val;
-  }
-  visibility();
+  $("price").disabled = !person;
+  $("price").value = rules.price;
   render();
 }
-function edit() {
-  visibility();
-  if (!$("rules").checkValidity()) return false;
-  for (const [id, val] of Object.entries(defaults)) {
-    const e = $(id);
-    if (e.disabled) continue;
-    rules[id] =
-      id === "rest"
-        ? checked(id)
-        : typeof val === "boolean"
-          ? e.checked
-          : typeof val === "number"
-            ? e.valueAsNumber
-            : e.value;
-  }
-  render();
-  save();
-  return true;
+function populate(r) {
+  for (const id of ["limit", "minutes", "threshold"]) $(id).value = r[id];
+  checks.forEach((e) => (e.checked = r.rest.includes(+e.value)));
+  $("minutes").oninput();
 }
-$("rules").oninput = edit;
-$("settings").onclick = () => {
-  $("panel").showModal();
-  $("panel").scrollTop = 0;
+$("minutes").oninput = () => {
+  $("when").hidden = +$("minutes").value === 0;
+  $("threshold").disabled = $("when").hidden;
 };
-$("rules").onsubmit = (e) => {
-  e.preventDefault();
-  if (edit()) {
-    $("panel").close();
-    toast(
-      demo
-        ? "Ejemplo actualizado"
-        : save()
-          ? "Configuración guardada"
-          : "Cambios solo para esta sesión",
-    );
-  }
+$("settings").onclick = $("adjust").onclick = () => {
+  populate(rules);
+  $("panel").showModal();
 };
 $("close").onclick = () => $("panel").close();
-$("panel").onclose = () => loadRules(rules);
-$("reset").onclick = () => {
-  group("holidays").forEach((e) => (e.checked = false));
-  loadRules(defaults);
+$("reset").onclick = () => populate(defaults);
+$("rules").onsubmit = (e) => {
+  e.preventDefault();
+  rules.limit = +$("limit").value;
+  rules.minutes = +$("minutes").value;
+  rules.threshold = $("threshold").disabled
+    ? rules.threshold
+    : +$("threshold").value;
+  rules.rest = checks.filter((e) => e.checked).map((e) => +e.value);
+  $("panel").close();
   save();
+  render();
 };
-$("json").onclick = () => {
-  if (!$("rules").reportValidity()) return;
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(
-    new Blob([JSON.stringify(rules, null, 2)], { type: "application/json" }),
-  );
-  a.download = "configuracion.json";
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+function priceCents() {
+  const v = $("price").value.trim().replace(",", ".");
+  return /^(?:[0-9]{1,9}(?:[.][0-9]{0,2})?|[.][0-9]{1,2})$/.test(v)
+    ? Math.round(Number(v) * 100)
+    : null;
+}
+$("price").oninput = () => {
+  rules.price = priceCents() === null ? "" : $("price").value;
+  save();
+  render();
 };
-
 function parseTime(v) {
   if (typeof v === "number" && v >= 0 && Number.isFinite(v))
     return Math.round((v % 1) * 1440) % 1440;
@@ -239,7 +127,7 @@ function parseTime(v) {
 }
 const pad = (n) => String(n).padStart(2, "0");
 const hm = (n) => pad(Math.floor(n / 60)) + ":" + pad(n % 60);
-function calculate([a, b], i, r, holidays) {
+function calculate([a, b], i, r) {
   const x = parseTime(a),
     y = parseTime(b);
   const row = {
@@ -248,12 +136,7 @@ function calculate([a, b], i, r, holidays) {
     gross: 0,
     break: 0,
     net: 0,
-    normal: 0,
-    night: 0,
     extra: 0,
-    dayExtra: 0,
-    special: 0,
-    cents: 0,
   };
   const status = (s) => ({ ...row, status: s });
   if ((!norm(a) || x === 0) && (!norm(b) || y === 0)) return status("Libre");
@@ -273,40 +156,11 @@ function calculate([a, b], i, r, holidays) {
   row.in = hm(x);
   row.out = hm(y) + (y < x ? " +1" : "");
   row.gross = (y - x + 1440) % 1440;
-  row.break =
-    r.meal && row.gross > r.threshold * 60 ? Math.min(r.minutes, row.gross) : 0;
+  row.break = row.gross > r.threshold * 60 ? Math.min(r.minutes, row.gross) : 0;
   row.net = row.gross - row.break;
-  const start = parseTime(r.start),
-    end = parseTime(r.end);
-  const off = r.rest.includes(i) || holidays.includes(i);
-  let regularNight = 0;
-  for (let j = 0; j < row.net; j++) {
-    const t = (x + j) % 1440;
-    const night = start > end ? t >= start || t < end : t >= start && t < end;
-    if (night) row.night++;
-    if (off || j >= Math.round(r.limit * 60)) {
-      row.extra++;
-      if (off || night) row.special++;
-      else row.dayExtra++;
-    } else {
-      row.normal++;
-      if (night) regularNight++;
-    }
-  }
-  const rate =
-    r.mode === "hours"
-      ? 0
-      : r.mode === "monthly"
-        ? r.salary / r.divisor
-        : r.rate;
-  row.cents = Math.round(
-    (rate / 60) *
-      (row.net * 100 +
-        row.dayExtra * r.dayPct +
-        row.special * r.special +
-        (r.bonus ? regularNight * r.pct : 0)) +
-      1e-8,
-  );
+  row.extra = r.rest.includes(i)
+    ? row.net
+    : Math.max(0, row.net - Math.round(r.limit * 60));
   return row;
 }
 
@@ -401,7 +255,7 @@ function begin(list, file, isDemo = false) {
   $("info").textContent = demo
     ? "Datos ficticios. Los cambios del ejemplo son temporales."
     : list.length + " registros · Procesados localmente";
-  group("holidays").forEach((e) => (e.checked = false));
+
   filter(true);
 }
 $("sample").onclick = () => {
@@ -414,9 +268,9 @@ $("sample").onclick = () => {
         titles: days,
         shifts: [
           ["07:30", "21:00"],
-          ["09:00", "17:30"],
+          ["09:00", "18:00"],
           ["22:00", "06:00"],
-          ["Otra sucursal", ""],
+          ["Sucursal B", ""],
           [0, 0],
           ["10:00", "15:00"],
           [],
@@ -487,52 +341,64 @@ $("clear").onclick = () => {
     return;
   try {
     localStorage.removeItem(storageKey);
+    localStorage.removeItem("jornada.v1");
     location.reload();
   } catch {
     toast("No se pudo acceder al almacenamiento");
   }
 };
-const money = (cents) => "$" + (cents / 100).toFixed(2);
-const keys = ["gross", "break", "net", "normal", "night", "extra"];
+const money = (c) => "$" + (c / 100).toFixed(2).replace(".", ",");
+const duration = (m) =>
+  Math.floor(m / 60) + " h" + (m % 60 ? " " + (m % 60) + " min" : "");
+const keys = ["net", "extra"];
 function render() {
-  const pay = rules.mode !== "hours",
-    holidays = checked("holidays");
-  const rows =
-    person?.shifts.map((pair, i) => calculate(pair, i, rules, holidays)) || [];
+  const rows = person?.shifts.map((pair, i) => calculate(pair, i, rules)) || [];
   const total = { in: "", out: "" };
-  for (const k of [...keys, "cents", "special", "dayExtra"])
-    total[k] = rows.reduce((sum, row) => sum + row[k], 0);
-  const cards = [
-    ["clock", "Horas netas", "net"],
-    ["sun", "Normales", "normal"],
-    ["moon", "Nocturnas", "night"],
-    ["plus", "Extras", "extra"],
-  ];
-  if (pay) cards.push(["cash", "Total estimado", "cents"]);
-  $("cards").innerHTML = cards
-    .map(
-      ([ic, title, k]) =>
-        '<div class="metric"><div><i>' +
-        icon(ic) +
-        "</i>" +
-        title +
-        "</div><b>" +
-        (!person ? "—" : k === "cents" ? money(total[k]) : hm(total[k])) +
-        "</b></div>",
-    )
-    .join("");
-  const heads = [
-    "Día",
-    "Entrada",
-    "Salida",
-    "Brutas",
-    "Pausa",
-    "Netas",
-    "Normales",
-    "Nocturnas",
-    "Extras",
-    ...(pay ? ["Pago ($)"] : []),
-  ];
+  for (const k of keys) total[k] = rows.reduce((sum, r) => sum + r[k], 0);
+  const rate = priceCents(),
+    invalid = rate === null && $("price").value.trim() !== "";
+  const amount = rate === null ? null : Math.round((total.extra * rate) / 60);
+  $("hint").textContent = !person
+    ? "Primero elige tu nombre."
+    : invalid
+      ? "Usa un monto positivo con hasta dos decimales."
+      : demo
+        ? "Ejemplo temporal. Prueba una tarifa."
+        : "Puedes dejarlo vacío para ver solo las horas.";
+  $("price").setAttribute("aria-invalid", String(invalid));
+  $("basis").textContent =
+    duration(Math.round(rules.limit * 60)) +
+    " normales por día · " +
+    (rules.minutes
+      ? rules.minutes +
+        " min de pausa si trabajas más de " +
+        duration(Math.round(rules.threshold * 60))
+      : "Sin descontar pausas") +
+    (rules.rest.length
+      ? " · Todo cuenta como extra los días " +
+        rules.rest.map((i) => days[i]).join(", ")
+      : "");
+  $("cards").innerHTML =
+    '<div class="metric"><div><i>' +
+    icon("clock") +
+    "</i>Horas extra esta semana</div><b>" +
+    (person ? duration(total.extra) : "—") +
+    '</b></div><div class="metric"><div><i>' +
+    icon("cash") +
+    "</i>Pago por horas extra</div><b>" +
+    (!person || amount === null ? "—" : money(amount)) +
+    "</b>" +
+    (person && amount !== null
+      ? "<small>" +
+        duration(total.extra) +
+        " × " +
+        money(rate) +
+        " por hora</small>"
+      : "") +
+    "</div>";
+  document.querySelector(".detail").hidden = !person;
+  if (!person) return;
+  const heads = ["Día", "Entrada", "Salida", "Trabajadas", "Extra"];
   const table = document.querySelector("table");
   table.tHead.replaceChildren();
   table.tBodies[0].replaceChildren();
@@ -548,17 +414,13 @@ function render() {
     const last = i === 7,
       r = last ? total : rows[i],
       tr = (last ? table.tFoot : table.tBodies[0]).insertRow();
-    const title = last
-      ? "Total"
-      : (person?.titles || days)[i] +
-        (holidays.includes(i) ? " · Festivo" : "");
+    const title = last ? "Total" : person.titles[i];
     const cells = [
       title,
-      r?.status || r?.in || "",
-      r?.out || "",
-      ...keys.map((k) => (person ? hm(r[k]) : "—")),
+      r.status || r.in,
+      r.out,
+      ...keys.map((k) => duration(r[k])),
     ];
-    if (pay) cells.push(person ? money(r.cents) : "—");
     cells.forEach((v, j) => {
       if (j === 2 && r?.status) return;
       const td = tr.insertCell();
@@ -574,27 +436,20 @@ function render() {
   }
   $("copy").disabled = !person;
   $("excel").disabled = !person || !window.XLSX;
-  report = { rows, total, data, heads, pay };
+  report = { rows, total, data, heads, rate, amount };
 }
 $("copy").onclick = async () => {
-  const { data, heads } = report;
+  const { data, total, rate, amount } = report;
   const msg = [
-    "Jornada · " + person.label,
-    ...data.map(
-      (row) =>
-        row[0] +
-        " · " +
-        (row[2] ? row[1] + " – " + row[2] : row[1]) +
-        " · " +
-        row[5] +
-        " netas" +
-        (report.pay ? " · " + row.at(-1) : ""),
-    ),
-    heads
-      .slice(6, 9)
-      .map((v, i) => v + " " + data[7][6 + i])
-      .join(" · "),
-    "Las nocturnas están incluidas. Importes estimados.",
+    "Horas extra · " + person.label,
+    ...data.slice(0, 7).map((r) => r[0] + " · " + r[4]),
+    "Total de horas extra · " + duration(total.extra),
+    ...(amount === null
+      ? []
+      : [
+          "Tarifa · " + money(rate) + " por hora extra",
+          "Pago por extras · " + money(amount),
+        ]),
   ].join("\n");
   try {
     await navigator.clipboard.writeText(msg);
@@ -608,33 +463,25 @@ $("copy").onclick = async () => {
 };
 document.querySelector("#manual button").onclick = () => $("manual").close();
 $("excel").onclick = () => {
-  const { data, heads, rows, total, pay } = report;
+  const { data, heads, rows, total, rate, amount } = report;
   const values = [
     [person.label],
-    [...heads, "Extra diurna", "Extra especial"],
-    ...data.map((row, i) => {
-      const r = rows[i] || total;
-      return [
-        ...row.slice(0, 3),
-        ...keys.map((k) => r[k] / 1440),
-        ...(pay ? [r.cents / 100] : []),
-        r.dayExtra / 1440,
-        r.special / 1440,
-      ];
-    }),
-    [
-      "Las nocturnas están incluidas en las normales o extras. Importes estimados.",
-    ],
+    heads,
+    ...data.map((row, i) => [
+      ...row.slice(0, 3),
+      ...keys.map((k) => (rows[i] || total)[k] / 1440),
+    ]),
   ];
+  if (amount !== null)
+    values.push(
+      ["Valor por hora extra", rate / 100],
+      ["Pago por horas extra", amount / 100],
+    );
   const sheet = XLSX.utils.aoa_to_sheet(values);
-  sheet["!cols"] = values[1].map((_, i) => ({
-    wch: i === 0 ? 28 : i === 1 ? 35 : 17,
-  }));
-  for (let r = 2; r < 10; r++)
-    for (let c = 3; c < values[1].length; c++) {
-      sheet[XLSX.utils.encode_cell({ r, c })].z =
-        pay && c === 9 ? '"$"0.00' : "[h]:mm";
-    }
+  sheet["!cols"] = [28, 35, 17, 17, 17].map((wch) => ({ wch }));
+  for (let i = 3; i <= 10; i++)
+    for (const c of ["D", "E"]) sheet[c + i].z = "[h]:mm";
+  if (amount !== null) sheet.B11.z = sheet.B12.z = '"$"0.00';
   const book = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(book, sheet, "Semana");
   XLSX.writeFile(book, "mi-semana.xlsx");
