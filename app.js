@@ -28,6 +28,34 @@ const icon = (key) =>
 document
   .querySelectorAll("[data-icon]")
   .forEach((e) => (e.innerHTML = icon(e.dataset.icon)));
+
+const themeKey = "jornada.theme";
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  for (const mode of ["light", "dark"])
+    $(mode).setAttribute("aria-pressed", String(mode === theme));
+}
+let preference;
+try {
+  preference = localStorage.getItem(themeKey);
+} catch {}
+const systemTheme = matchMedia("(prefers-color-scheme: dark)");
+const followSystem = () => setTheme(systemTheme.matches ? "dark" : "light");
+if (["light", "dark"].includes(preference)) setTheme(preference);
+else {
+  followSystem();
+  systemTheme.addEventListener("change", followSystem);
+}
+for (const mode of ["light", "dark"])
+  $(mode).onclick = () => {
+    systemTheme.removeEventListener("change", followSystem);
+    setTheme(mode);
+    try {
+      localStorage.setItem(themeKey, mode);
+    } catch {
+      toast("Tema aplicado solo en esta sesión");
+    }
+  };
 const defaults = {
   limit: 8,
   minutes: 30,
@@ -323,6 +351,7 @@ $("clear").onclick = () => {
     return;
   try {
     localStorage.removeItem(storageKey);
+    localStorage.removeItem(themeKey);
     localStorage.removeItem("jornada.v1");
     location.reload();
   } catch {
@@ -414,13 +443,41 @@ function render() {
         "</small></div>",
     )
     .join("");
-  if (person && total.extra) {
-    const bar = document.createElement("meter");
-    bar.max = total.extra;
-    bar.value = total.extraDay;
-    bar.setAttribute("aria-label", "Proporción de horas extra de día");
-    bar.setAttribute("aria-valuetext", splitExtra(total));
-    $("cards").firstElementChild.append(bar);
+
+  $("cards").hidden = !person;
+  if (person) {
+    const chart = document.createElement("figure");
+    const max = Math.max(1, ...rows.map((r) => r.extra));
+    const bars = rows
+      .map((r, i) => {
+        const d = (64 * r.extraDay) / max,
+          n = (64 * r.extraNight) / max;
+        return (
+          '<g transform="translate(' +
+          (i * 42 + 10) +
+          ' 0)"><title>' +
+          days[i] +
+          " · " +
+          duration(r.extra) +
+          '</title><rect width="22" height="64" y="6" rx="5" fill="var(--track)"/><rect width="22" height="' +
+          d +
+          '" y="' +
+          (70 - d) +
+          '" fill="var(--day)"/><rect width="22" height="' +
+          n +
+          '" y="' +
+          (70 - d - n) +
+          '" fill="var(--night)"/><text x="11" y="87" text-anchor="middle" fill="currentColor">' +
+          days[i].slice(0, 3) +
+          "</text></g>"
+        );
+      })
+      .join("");
+    chart.innerHTML =
+      '<svg role="img" aria-label="Horas extra por día de la semana" viewBox="0 0 294 92">' +
+      bars +
+      "</svg><figcaption><span>De día</span><span>De noche</span></figcaption>";
+    $("cards").append(chart);
   }
   document.querySelector(".detail").hidden = !person;
   if (!person) return;
@@ -569,17 +626,3 @@ loadRules(saved.base);
 if (!window.XLSX)
   $("warning").textContent =
     "Sin conexión a SheetJS. Recarga la página con internet para usar Excel.";
-
-// Spotlight Card de React Bits, adaptado al DOM sin dependencias de React.
-// https://reactbits.dev/components/spotlight-card
-const spotlightEnabled = matchMedia(
-  "(hover: hover) and (prefers-reduced-motion: no-preference)",
-);
-$("cards").addEventListener("pointermove", (event) => {
-  if (!spotlightEnabled.matches || event.pointerType === "touch") return;
-  for (const card of $("cards").children) {
-    const rect = card.getBoundingClientRect();
-    card.style.setProperty("--spot-x", event.clientX - rect.left + "px");
-    card.style.setProperty("--spot-y", event.clientY - rect.top + "px");
-  }
-});
