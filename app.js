@@ -198,7 +198,14 @@ function select() {
         ? { ...defaults, price: "1.80", night: "2.20" }
         : saved.base,
   );
-  if (person) save();
+  if (person) {
+    save();
+    const cards = $("cards");
+    cards.classList.remove("animate__animated", "animate__fadeInUp");
+    requestAnimationFrame(() =>
+      cards.classList.add("animate__animated", "animate__fadeInUp"),
+    );
+  }
 }
 function filter(restore = false) {
   const el = $("employee"),
@@ -324,7 +331,9 @@ $("clear").onclick = () => {
 };
 const money = (c) => "$" + (c / 100).toFixed(2).replace(".", ",");
 const duration = (m) =>
-  m > 0 && m < 60 ? m + " min" : Math.floor(m / 60) + " h" + (m % 60 ? " " + (m % 60) + " min" : "");
+  m > 0 && m < 60
+    ? m + " min"
+    : Math.floor(m / 60) + " h" + (m % 60 ? " " + (m % 60) + " min" : "");
 const keys = ["meal", "day", "ordinaryNight", "extraDay", "extraNight"];
 const heads = ["Día y horario", "Horas extra", "Pago adicional"];
 function splitExtra(r) {
@@ -405,6 +414,14 @@ function render() {
         "</small></div>",
     )
     .join("");
+  if (person && total.extra) {
+    const bar = document.createElement("meter");
+    bar.max = total.extra;
+    bar.value = total.extraDay;
+    bar.setAttribute("aria-label", "Proporción de horas extra de día");
+    bar.setAttribute("aria-valuetext", splitExtra(total));
+    $("cards").firstElementChild.append(bar);
+  }
   document.querySelector(".detail").hidden = !person;
   if (!person) return;
   const table = document.querySelector("table");
@@ -434,6 +451,10 @@ function render() {
         td.append(small);
       }
     }
+    tr.classList.toggle(
+      "quiet",
+      !last && !r.extra && !r.pay[3] && r.pay[3] !== null,
+    );
     cell(day, schedule);
     cell(r.status ? "—" : extras, detail);
     cell(amount, r.pay[3] === null ? "Falta tarifa" : "");
@@ -549,3 +570,16 @@ if (!window.XLSX)
   $("warning").textContent =
     "Sin conexión a SheetJS. Recarga la página con internet para usar Excel.";
 
+// Spotlight Card de React Bits, adaptado al DOM sin dependencias de React.
+// https://reactbits.dev/components/spotlight-card
+const spotlightEnabled = matchMedia(
+  "(hover: hover) and (prefers-reduced-motion: no-preference)",
+);
+$("cards").addEventListener("pointermove", (event) => {
+  if (!spotlightEnabled.matches || event.pointerType === "touch") return;
+  for (const card of $("cards").children) {
+    const rect = card.getBoundingClientRect();
+    card.style.setProperty("--spot-x", event.clientX - rect.left + "px");
+    card.style.setProperty("--spot-y", event.clientY - rect.top + "px");
+  }
+});
