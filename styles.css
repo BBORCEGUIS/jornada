@@ -430,28 +430,6 @@ input[type="checkbox"] {
   }
 }
 
-.price {
-  display: flex;
-  align-items: center;
-  position: relative;
-}
-.price span {
-  position: absolute;
-  left: 14px;
-  top: 15px;
-  color: var(--green);
-  font-weight: 700;
-}
-#price {
-  padding-left: 32px;
-  font-size: 16px;
-}
-#price[aria-invalid="true"] {
-  border-color: #a94b00;
-}
-#price:disabled {
-  background: #f6f8fa;
-}
 .note {
   color: var(--muted);
   font-size: 14px;
@@ -552,4 +530,41 @@ td:last-child {
 tbody td:last-child:not([colspan]) {
   color: var(--green);
   font-weight: 600;
+}
+
+.rates {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 20px;
+  padding: 18px 22px;
+  align-items: end;
+}
+#hint {
+  grid-column: 1/-1;
+  margin: 0;
+}
+#mealFields label {
+  margin-top: 12px;
+}
+.rates input[aria-invalid="true"] {
+  border-color: #ad4800;
+}
+.rates input:disabled {
+  background: #f6f8fa;
+}
+#cards .metric b {
+  font-size: clamp(20px, 2.2vw, 28px);
+}
+.metric small {
+  line-height: 1.45;
+}
+@media (max-width: 700px) {
+  .rates {
+    grid-template-columns: 1fr 1fr;
+    padding: 14px;
+    gap: 10px;
+  }
+  .rates > div {
+    grid-column: 1/-1;
+  }
 }

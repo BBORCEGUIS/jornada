@@ -9,12 +9,6 @@ const days = [
   "Sábado",
   "Domingo",
 ];
-const norm = (v) =>
-  String(v ?? "")
-    .trim()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase();
 const paths = {
   logo: "M20 8a9 9 0 1 0 1 6 M12 6v6l4 2 M17 4l2 2 4-4",
   lock: "M6 10h12v11H6z M8 10V7a4 4 0 0 1 8 0v3 M12 14v3",
@@ -34,7 +28,17 @@ const icon = (key) =>
 document
   .querySelectorAll("[data-icon]")
   .forEach((e) => (e.innerHTML = icon(e.dataset.icon)));
-const defaults = { limit: 8, minutes: 30, price: "" };
+const defaults = {
+  limit: 8,
+  minutes: 30,
+  price: "",
+  night: "",
+  premium: "",
+  bonus: false,
+  meal: true,
+  threshold: 8,
+  offset: 4,
+};
 const storageKey = "jornada.extras.v2";
 let saved = { profiles: {} },
   people = [],
@@ -64,37 +68,48 @@ function toast(msg) {
   $("toast").textContent = msg;
   timer = setTimeout(() => ($("toast").textContent = ""), 3000);
 }
+const rates = ["price", "night", "premium"];
+const fields = ["limit", "minutes", "threshold", "offset"];
 function loadRules(data) {
-  rules =
-    data && "threshold" in data
-      ? { ...defaults, price: data.price || "" }
-      : { ...defaults, ...data };
-  $("price").disabled = !person;
-  $("price").value = rules.price;
+  rules = { ...defaults, ...data };
+  for (const k of rates) $(k).value = rules[k];
+  $("bonus").checked = rules.bonus;
   render();
-}
-function dailyMinutes(r) {
-  return Math.round(r.limit * 60) + r.minutes;
 }
 function explanation(r) {
   return (
-    "Las horas extra empiezan después de " +
-    duration(dailyMinutes(r)) +
-    " desde tu entrada."
+    "Las extras empiezan tras " +
+    duration(Math.round(r.limit * 60)) +
+    " de trabajo efectivo." +
+    (r.meal && r.minutes
+      ? " Si el turno supera " +
+        duration(Math.round(r.threshold * 60)) +
+        ", se descuentan " +
+        r.minutes +
+        " min de comida."
+      : " Sin descuento de comida.")
   );
 }
+function readRules() {
+  const r = { ...rules, meal: $("meal").checked };
+  for (const k of fields) if (!$(k).disabled) r[k] = Number($(k).value);
+  return r;
+}
 function preview() {
-  const r = { limit: +$("limit").value, minutes: +$("minutes").value };
+  $("mealFields").hidden = !$("meal").checked;
+  for (const el of $("mealFields").querySelectorAll("input"))
+    el.disabled = $("mealFields").hidden;
+  const r = readRules();
   $("minutes").setCustomValidity(
-    dailyMinutes(r) > 1440
+    r.meal && Math.round(r.limit * 60) + r.minutes > 1440
       ? "La jornada con comida no puede superar 24 horas."
       : "",
   );
   $("preview").textContent = $("rules").checkValidity() ? explanation(r) : "";
 }
 function populate(r) {
-  $("limit").value = r.limit;
-  $("minutes").value = r.minutes;
+  for (const k of fields) $(k).value = r[k];
+  $("meal").checked = r.meal;
   preview();
 }
 $("rules").oninput = preview;
@@ -106,64 +121,23 @@ $("close").onclick = () => $("panel").close();
 $("reset").onclick = () => populate(defaults);
 $("rules").onsubmit = (e) => {
   e.preventDefault();
-  rules.limit = +$("limit").value;
-  rules.minutes = +$("minutes").value;
+  rules = readRules();
   $("panel").close();
   save();
   render();
 };
-function priceCents() {
-  const v = $("price").value.trim().replace(",", ".");
-  return /^(?:[0-9]{1,9}(?:[.][0-9]{0,2})?|[.][0-9]{1,2})$/.test(v)
-    ? Math.round(Number(v) * 100)
-    : null;
-}
-$("price").oninput = () => {
-  rules.price = priceCents() === null ? "" : $("price").value;
+for (const k of rates)
+  $(k).oninput = () => {
+    rules[k] = $(k).value;
+    if (cents(rules[k]) === null && rules[k].trim()) rules[k] = "";
+    save();
+    render();
+  };
+$("bonus").onchange = () => {
+  rules.bonus = $("bonus").checked;
   save();
   render();
 };
-function parseTime(v) {
-  if (typeof v === "number" && v >= 0 && Number.isFinite(v))
-    return Math.round((v % 1) * 1440) % 1440;
-  const m = String(v ?? "")
-    .trim()
-    .match(/^(\d{1,2}):([0-5]\d)(?::([0-5]\d))?\s*([ap])?\.?\s*m?\.?$/i);
-  if (!m || +m[1] > (m[4] ? 12 : 23) || (m[4] && +m[1] === 0)) return null;
-  const hour = m[4] ? (+m[1] % 12) + (/p/i.test(m[4]) ? 12 : 0) : +m[1];
-  return (hour * 60 + Number(m[2]) + Math.round((m[3] || 0) / 60)) % 1440;
-}
-const pad = (n) => String(n).padStart(2, "0");
-const hm = (n) => pad(Math.floor(n / 60)) + ":" + pad(n % 60);
-function calculate([a, b], r) {
-  const x = parseTime(a),
-    y = parseTime(b);
-  const row = {
-    in: "—",
-    out: "—",
-    extra: 0,
-  };
-  const status = (s) => ({ ...row, status: s });
-  if ((!norm(a) || x === 0) && (!norm(b) || y === 0)) return status("Libre");
-  if (x === null || y === null) {
-    const labels = [a, b].filter(
-      (v) => parseTime(v) === null && norm(v) && /\p{L}/u.test(v),
-    );
-    if (labels.some((v) => /^(libre|descanso)$/.test(norm(v))))
-      return status("Libre");
-    return status(
-      labels.length
-        ? "Otra sede · " + [...new Set(labels)].join(" / ")
-        : "Revisar horario",
-    );
-  }
-  if (x === y) return status("Revisar horario");
-  row.in = hm(x);
-  row.out = hm(y) + (y < x ? " +1" : "");
-  const elapsed = (y - x + 1440) % 1440;
-  row.extra = Math.max(0, elapsed - dailyMinutes(r));
-  return row;
-}
 
 function extract(rows) {
   const h = rows.findIndex((row) =>
@@ -221,7 +195,7 @@ function select() {
     person && !demo
       ? saved.profiles[person.key] || saved.base
       : demo
-        ? defaults
+        ? { ...defaults, price: "1.80", night: "2.20" }
         : saved.base,
   );
   if (person) save();
@@ -269,9 +243,9 @@ $("sample").onclick = () => {
         titles: days,
         shifts: [
           ["07:30", "21:00"],
-          ["09:00", "18:00"],
+          ["13:00", "22:00"],
           ["22:00", "06:00"],
-          ["Sucursal B", ""],
+          ["CUMBAYÁ", ""],
           [0, 0],
           ["10:00", "15:00"],
           [],
@@ -351,96 +325,118 @@ $("clear").onclick = () => {
 const money = (c) => "$" + (c / 100).toFixed(2).replace(".", ",");
 const duration = (m) =>
   Math.floor(m / 60) + " h" + (m % 60 ? " " + (m % 60) + " min" : "");
-const keys = ["extra"];
+const keys = ["meal", "day", "ordinaryNight", "extraDay", "extraNight"];
+const heads = [
+  "Día",
+  "Entrada",
+  "Salida",
+  "Comida",
+  "Ord. día",
+  "Ord. noche",
+  "Extra día",
+  "Extra noche",
+  "Pago adicional",
+];
+const cash = (c) => (c === null ? "—" : money(c));
 function render() {
+  $("premium").disabled = !rules.bonus;
+  let invalid = false;
+  for (const k of rates) {
+    const bad =
+      !$(k).disabled && !!$(k).value.trim() && cents($(k).value) === null;
+    $(k).setAttribute("aria-invalid", String(bad));
+    invalid ||= bad;
+  }
   const rows = person?.shifts.map((pair) => calculate(pair, rules)) || [];
   const total = { in: "", out: "" };
-  for (const k of keys) total[k] = rows.reduce((sum, r) => sum + r[k], 0);
-  const rate = priceCents(),
-    invalid = rate === null && $("price").value.trim() !== "";
-  const amount = rate === null ? null : Math.round((total.extra * rate) / 60);
-  $("hint").textContent = !person
-    ? "Primero elige tu nombre."
-    : invalid
-      ? "Usa un monto positivo con hasta dos decimales."
-      : demo
-        ? "Ejemplo temporal. Prueba una tarifa."
-        : "Puedes dejarlo vacío para ver solo las horas.";
-  $("price").setAttribute("aria-invalid", String(invalid));
+  for (const k of [...keys, "extra"])
+    total[k] = rows.reduce((sum, row) => sum + row[k], 0);
+  for (const row of rows) row.pay = payment(row, rules);
+  total.pay = [0, 1, 2, 3].map((i) =>
+    rows.some((r) => r.pay[i] === null)
+      ? null
+      : rows.reduce((s, r) => s + r.pay[i], 0),
+  );
+  $("hint").textContent = invalid
+    ? "Escribe tarifas no negativas con hasta dos decimales."
+    : total.pay[3] === null
+      ? "Completa las tarifas pendientes para ver el pago total."
+      : "De 19:00 a 06:00 se aplica la franja nocturna. El recargo opcional solo cubre horas ordinarias.";
   $("basis").textContent = explanation(rules);
-  $("cards").innerHTML =
-    '<div class="metric"><div><i>' +
-    icon("clock") +
-    "</i>Horas extra esta semana</div><b>" +
-    (person ? duration(total.extra) : "—") +
-    '</b></div><div class="metric"><div><i>' +
-    icon("cash") +
-    "</i>Pago por horas extra</div><b>" +
-    (!person || amount === null ? "—" : money(amount)) +
-    "</b>" +
-    (person && amount !== null
-      ? "<small>" +
-        duration(total.extra) +
-        " × " +
-        money(rate) +
-        " por hora</small>"
-      : "") +
-    "</div>";
+  const cards = [
+    ["clock", "Horas extra", duration(total.extra), "Total semanal"],
+    ["cash", "Pago adicional", cash(total.pay[3]), "Extras y recargos"],
+    ["sun", "Extra diurna", duration(total.extraDay), cash(total.pay[0])],
+    ["moon", "Extra nocturna", duration(total.extraNight), cash(total.pay[1])],
+    [
+      "moon",
+      "Ordinaria nocturna",
+      duration(total.ordinaryNight),
+      rules.bonus ? cash(total.pay[2]) : "Sin recargo",
+    ],
+  ];
+  $("cards").innerHTML = cards
+    .map(
+      ([img, label, value, detail]) =>
+        '<div class="metric"><div><i>' +
+        icon(img) +
+        "</i>" +
+        label +
+        "</div><b>" +
+        (person ? value : "—") +
+        "</b><small>" +
+        (person ? detail : "") +
+        "</small></div>",
+    )
+    .join("");
   document.querySelector(".detail").hidden = !person;
   if (!person) return;
-  const heads = ["Día", "Entrada", "Salida", "Horas extra"];
   const table = document.querySelector("table");
-  table.tHead.replaceChildren();
-  table.tBodies[0].replaceChildren();
-  table.tFoot.replaceChildren();
+  for (const section of [table.tHead, table.tBodies[0], table.tFoot])
+    section.replaceChildren();
   const header = table.tHead.insertRow();
-  heads.forEach((h) => {
+  for (const label of heads) {
     const th = document.createElement("th");
-    th.textContent = h;
+    th.textContent = label;
     header.append(th);
-  });
-  const data = [];
-  for (let i = 0; i <= 7; i++) {
-    const last = i === 7,
-      r = last ? total : rows[i],
-      tr = (last ? table.tFoot : table.tBodies[0]).insertRow();
-    const title = last ? "Total" : person.titles[i];
+  }
+  const data = [...rows, total].map((r, i) => {
+    const last = r === total;
+    const tr = (last ? table.tFoot : table.tBodies[0]).insertRow();
     const cells = [
-      title,
+      last ? "Total" : person.titles[i],
       r.status || r.in,
       r.out,
       ...keys.map((k) => duration(r[k])),
+      cash(r.pay[3]),
     ];
     cells.forEach((v, j) => {
-      if (j === 2 && r?.status) return;
+      if (j === 2 && r.status) return;
       const td = tr.insertCell();
-      if (j === 1 && r?.status) {
+      if (j === 1 && r.status) {
         td.colSpan = 2;
         const badge = document.createElement("span");
         badge.className = "badge" + (v === "Libre" ? "" : " alert");
         badge.textContent = v;
         td.append(badge);
-      } else td.textContent = v || (!person && !last ? "—" : "");
+      } else td.textContent = v;
     });
-    data.push(cells);
-  }
-  $("copy").disabled = !person;
-  $("excel").disabled = !person || !window.XLSX;
-  report = { rows, total, data, heads, rate, amount };
+    return cells;
+  });
+  $("copy").disabled = false;
+  $("excel").disabled = !window.XLSX;
+  report = { rows, total, data };
 }
 $("copy").onclick = async () => {
-  const { data, total, rate, amount } = report;
+  const { data, total } = report;
   const msg = [
-    "Horas extra · " + person.label,
-    ...data.slice(0, 7).map((r) => r[0] + " · " + r[3]),
-    "Total de horas extra · " + duration(total.extra),
-    ...(amount === null
-      ? []
-      : [
-          "Tarifa · " + money(rate) + " por hora extra",
-          "Pago por extras · " + money(amount),
-        ]),
+    "Jornada · " + person.label,
+    heads.join(" | "),
+    ...data.map((row) => row.join(" | ")),
+    "Horas extra · " + duration(total.extra),
+    "Pago adicional · " + cash(total.pay[3]),
   ].join("\n");
+
   try {
     await navigator.clipboard.writeText(msg);
     toast("Resumen copiado");
@@ -453,24 +449,32 @@ $("copy").onclick = async () => {
 };
 document.querySelector("#manual button").onclick = () => $("manual").close();
 $("excel").onclick = () => {
-  const { data, heads, rows, total, rate, amount } = report;
+  const { rows, total, data } = report;
+  const dollars = (n) => (n === null ? "Pendiente" : n / 100);
   const values = [
     [person.label],
-    heads,
-    ...data.map((row, i) => [
-      ...row.slice(0, 3),
-      ...keys.map((k) => (rows[i] || total)[k] / 1440),
+    [...heads, "$ extra día", "$ extra noche", "$ recargo ordinario"],
+    ...[...rows, total].map((r, i) => [
+      ...data[i].slice(0, 3),
+      ...keys.map((k) => r[k] / 1440),
+      ...[3, 0, 1, 2].map((k) => dollars(r.pay[k])),
     ]),
+    ["$/h extra diurna", dollars(cents(rules.price))],
+    ["$/h extra nocturna", dollars(cents(rules.night))],
+    [
+      "$/h recargo ordinario",
+      rules.bonus ? dollars(cents(rules.premium)) : "Desactivado",
+    ],
+    ["Total horas extra", total.extra / 1440],
   ];
-  if (amount !== null)
-    values.push(
-      ["Valor por hora extra", rate / 100],
-      ["Pago por horas extra", amount / 100],
-    );
   const sheet = XLSX.utils.aoa_to_sheet(values);
-  sheet["!cols"] = [28, 35, 17, 17].map((wch) => ({ wch }));
-  for (let i = 3; i <= 10; i++) sheet["D" + i].z = "[h]:mm";
-  if (amount !== null) sheet.B11.z = sheet.B12.z = '"$"0.00';
+  sheet["!cols"] = [30, 35, ...Array(10).fill(22)].map((wch) => ({ wch }));
+  for (let i = 3; i <= 10; i++) {
+    for (const col of "DEFGH") sheet[col + i].z = "[h]:mm";
+    for (const col of "IJKL") sheet[col + i].z = '"$"0.00';
+  }
+  sheet.B14.z = "[h]:mm";
+
   const book = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(book, sheet, "Semana");
   XLSX.writeFile(book, "mi-semana.xlsx");

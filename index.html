@@ -8,14 +8,15 @@
       content="default-src 'none'; script-src 'self' https://cdn.sheetjs.com; style-src 'self'; img-src 'self' data:; form-action 'none'; base-uri 'none'"
     />
     <title>Jornada · Mis horas extra</title>
-    <link rel="stylesheet" href="styles.css?v=3" />
+    <link rel="stylesheet" href="styles.css?v=4" />
     <script
       defer
       src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"
       crossorigin="anonymous"
       integrity="sha384-EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT"
     ></script>
-    <script defer src="app.js?v=3"></script>
+    <script defer src="calculo.js?v=4"></script>
+    <script defer src="app.js?v=4"></script>
   </head>
   <body>
     <header>
@@ -80,21 +81,33 @@
             <option>Primero importa tu horario</option></select
           ><small id="info">El archivo se procesa en este navegador.</small>
         </div>
+      </section>
+      <section class="rates">
+        <label
+          >Extra diurna ($/h)<input
+            id="price"
+            inputmode="decimal"
+            placeholder="Ej. 1,80"
+        /></label>
+        <label
+          >Extra nocturna ($/h)<input
+            id="night"
+            inputmode="decimal"
+            placeholder="Ej. 2,20"
+        /></label>
         <div>
-          <label for="price">¿Cuánto te pagan por hora extra?</label>
-          <div class="price">
-            <span>$</span
-            ><input
-              id="price"
-              type="text"
-              inputmode="decimal"
-              placeholder="Ej. 4,50"
-              autocomplete="off"
-              disabled
-            />
-          </div>
-          <small id="hint">Primero elige tu nombre.</small>
+          <label
+            ><input id="bonus" type="checkbox" /> Recargo nocturno
+            ordinario</label
+          >
+          <input
+            id="premium"
+            aria-label="Recargo por hora nocturna ordinaria en dólares"
+            inputmode="decimal"
+            placeholder="Recargo en $/h"
+          />
         </div>
+        <small id="hint" aria-live="polite"></small>
       </section>
       <p id="warning" role="alert"></p>
       <div id="cards" aria-live="polite"></div>
@@ -121,8 +134,9 @@
           </table>
         </div>
         <p>
-          El pago se calcula con todos los minutos extra de la semana. Los
-          turnos de otra sede o incompletos suman cero.
+          La noche va de 19:00 a 06:00. El pago adicional excluye el sueldo
+          base. Los registros incompletos, en cero o de otra sede suman cero. +1
+          indica salida al día siguiente.
         </p>
       </section>
       <button class="link" id="clear">
@@ -145,14 +159,34 @@
             step="any"
             required
         /></label>
-        <label
-          >Minutos de comida<input
-            id="minutes"
-            type="number"
-            min="0"
-            max="1440"
-            required
-        /></label>
+        <label><input id="meal" type="checkbox" /> Descontar comida</label>
+        <div id="mealFields">
+          <label
+            >Solo si el turno supera (horas)<input
+              id="threshold"
+              type="number"
+              min="0"
+              max="24"
+              step="any"
+              required /></label
+          ><label
+            >Minutos de comida<input
+              id="minutes"
+              type="number"
+              min="0"
+              max="1440"
+              required
+          /></label>
+          <label
+            >Comida tras estas horas desde la entrada<input
+              id="offset"
+              type="number"
+              min="0"
+              max="24"
+              step="any"
+              required
+          /></label>
+        </div>
         <p id="preview" aria-live="polite"></p>
         <div class="actions">
           <button type="button" id="reset">Restablecer</button
