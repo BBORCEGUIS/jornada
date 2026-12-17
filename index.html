@@ -8,15 +8,15 @@
       content="default-src 'none'; script-src 'self' https://cdn.sheetjs.com; style-src 'self'; img-src 'self' data:; form-action 'none'; base-uri 'none'"
     />
     <title>Jornada · Mis horas extra</title>
-    <link rel="stylesheet" href="styles.css?v=4" />
+    <link rel="stylesheet" href="styles.css?v=5" />
     <script
       defer
       src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"
       crossorigin="anonymous"
       integrity="sha384-EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT"
     ></script>
-    <script defer src="calculo.js?v=4"></script>
-    <script defer src="app.js?v=4"></script>
+    <script defer src="calculo.js?v=5"></script>
+    <script defer src="app.js?v=5"></script>
   </head>
   <body>
     <header>
@@ -84,21 +84,21 @@
       </section>
       <section class="rates">
         <label
-          >Extra diurna ($/h)<input
+          >Hora extra de día ($/h)<input
             id="price"
             inputmode="decimal"
             placeholder="Ej. 1,80"
         /></label>
         <label
-          >Extra nocturna ($/h)<input
+          >Hora extra de noche ($/h)<input
             id="night"
             inputmode="decimal"
             placeholder="Ej. 2,20"
         /></label>
         <div>
           <label
-            ><input id="bonus" type="checkbox" /> Recargo nocturno
-            ordinario</label
+            ><input id="bonus" type="checkbox" /> Recargo por noche en horario
+            normal</label
           >
           <input
             id="premium"
@@ -117,7 +117,7 @@
       </div>
       <section class="detail" hidden>
         <div class="line">
-          <h2>Detalle diario</h2>
+          <h2>Horas extra por día</h2>
           <div class="actions">
             <button id="copy" disabled>
               <i data-icon="copy"></i>Copiar resumen</button

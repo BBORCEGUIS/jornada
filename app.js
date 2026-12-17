@@ -246,7 +246,7 @@ $("sample").onclick = () => {
           ["13:00", "22:00"],
           ["22:00", "06:00"],
           ["CUMBAYÁ", ""],
-          [0, 0],
+          ["14:00", "21:00"],
           ["10:00", "15:00"],
           [],
         ],
@@ -324,19 +324,25 @@ $("clear").onclick = () => {
 };
 const money = (c) => "$" + (c / 100).toFixed(2).replace(".", ",");
 const duration = (m) =>
-  Math.floor(m / 60) + " h" + (m % 60 ? " " + (m % 60) + " min" : "");
+  m > 0 && m < 60 ? m + " min" : Math.floor(m / 60) + " h" + (m % 60 ? " " + (m % 60) + " min" : "");
 const keys = ["meal", "day", "ordinaryNight", "extraDay", "extraNight"];
-const heads = [
-  "Día",
-  "Entrada",
-  "Salida",
-  "Comida",
-  "Ord. día",
-  "Ord. noche",
-  "Extra día",
-  "Extra noche",
-  "Pago adicional",
-];
+const heads = ["Día y horario", "Horas extra", "Pago adicional"];
+function splitExtra(r) {
+  return [
+    r.extraDay && duration(r.extraDay) + " de día",
+    r.extraNight && duration(r.extraNight) + " de noche",
+  ]
+    .filter(Boolean)
+    .join(" + ");
+}
+function normalNight(r) {
+  if (!r.ordinaryNight) return "";
+  return (
+    duration(r.ordinaryNight) +
+    " de noche dentro del horario normal" +
+    (rules.bonus ? " · Recargo " + cash(r.pay[2]) : "")
+  );
+}
 const cash = (c) => (c === null ? "—" : money(c));
 function render() {
   $("premium").disabled = !rules.bonus;
@@ -361,18 +367,28 @@ function render() {
     ? "Escribe tarifas no negativas con hasta dos decimales."
     : total.pay[3] === null
       ? "Completa las tarifas pendientes para ver el pago total."
-      : "De 19:00 a 06:00 se aplica la franja nocturna. El recargo opcional solo cubre horas ordinarias.";
+      : "Trabajar entre las 19:00 y las 06:00 solo cuenta como extra si ya completaste tu jornada.";
   $("basis").textContent = explanation(rules);
   const cards = [
-    ["clock", "Horas extra", duration(total.extra), "Total semanal"],
-    ["cash", "Pago adicional", cash(total.pay[3]), "Extras y recargos"],
-    ["sun", "Extra diurna", duration(total.extraDay), cash(total.pay[0])],
-    ["moon", "Extra nocturna", duration(total.extraNight), cash(total.pay[1])],
     [
-      "moon",
-      "Ordinaria nocturna",
-      duration(total.ordinaryNight),
-      rules.bonus ? cash(total.pay[2]) : "Sin recargo",
+      "clock",
+      "Horas extra de la semana",
+      duration(total.extra),
+      splitExtra(total) || "Sin horas extra",
+    ],
+    [
+      "cash",
+      "Pago adicional",
+      cash(total.pay[3]),
+      [
+        total.extraDay && cash(total.pay[0]) + " de día",
+        total.extraNight && cash(total.pay[1]) + " de noche",
+        rules.bonus &&
+          total.ordinaryNight &&
+          cash(total.pay[2]) + " de recargo",
+      ]
+        .filter(Boolean)
+        .join(" + ") || "Sin pagos adicionales",
     ],
   ];
   $("cards").innerHTML = cards
@@ -403,40 +419,53 @@ function render() {
   const data = [...rows, total].map((r, i) => {
     const last = r === total;
     const tr = (last ? table.tFoot : table.tBodies[0]).insertRow();
-    const cells = [
-      last ? "Total" : person.titles[i],
-      r.status || r.in,
-      r.out,
-      ...keys.map((k) => duration(r[k])),
-      cash(r.pay[3]),
-    ];
-    cells.forEach((v, j) => {
-      if (j === 2 && r.status) return;
+    const day = last ? "Total semanal" : person.titles[i];
+    const schedule = last ? "" : r.status || r.in + " – " + r.out;
+    const extras = r.extra ? duration(r.extra) : "Sin extras";
+    const amount = r.status ? "—" : cash(r.pay[3]);
+    const detail = splitExtra(r);
+    const note = last && !rules.bonus ? "" : normalNight(r);
+    function cell(title, subtext) {
       const td = tr.insertCell();
-      if (j === 1 && r.status) {
-        td.colSpan = 2;
-        const badge = document.createElement("span");
-        badge.className = "badge" + (v === "Libre" ? "" : " alert");
-        badge.textContent = v;
-        td.append(badge);
-      } else td.textContent = v;
-    });
-    return cells;
+      td.textContent = title;
+      if (subtext) {
+        const small = document.createElement("small");
+        small.textContent = subtext;
+        td.append(small);
+      }
+    }
+    cell(day, schedule);
+    cell(r.status ? "—" : extras, detail);
+    cell(amount, r.pay[3] === null ? "Falta tarifa" : "");
+    if (note) {
+      const line = document.createElement("small");
+      line.className = "ordinary";
+      line.textContent = note;
+      tr.cells[1].append(line);
+    }
+    return [day, schedule, r.status ? "" : extras, detail, amount, note];
   });
   $("copy").disabled = false;
   $("excel").disabled = !window.XLSX;
   report = { rows, total, data };
 }
 $("copy").onclick = async () => {
-  const { data, total } = report;
+  const { data } = report;
   const msg = [
     "Jornada · " + person.label,
-    heads.join(" | "),
-    ...data.map((row) => row.join(" | ")),
-    "Horas extra · " + duration(total.extra),
-    "Pago adicional · " + cash(total.pay[3]),
+    ...data.map(([day, schedule, extra, detail, pay, note]) =>
+      [
+        day,
+        schedule,
+        extra && (extra === "Sin extras" ? extra : extra + " extra"),
+        detail && "(" + detail + ")",
+        pay,
+        note,
+      ]
+        .filter(Boolean)
+        .join(" · "),
+    ),
   ].join("\n");
-
   try {
     await navigator.clipboard.writeText(msg);
     toast("Resumen copiado");
@@ -453,11 +482,21 @@ $("excel").onclick = () => {
   const dollars = (n) => (n === null ? "Pendiente" : n / 100);
   const values = [
     [person.label],
-    [...heads, "$ extra día", "$ extra noche", "$ recargo ordinario"],
+    [
+      "Día",
+      "Horario",
+      "Total horas extra",
+      "Desglose de las extras",
+      "Pago adicional",
+      "Horario normal nocturno",
+    ],
     ...[...rows, total].map((r, i) => [
-      ...data[i].slice(0, 3),
-      ...keys.map((k) => r[k] / 1440),
-      ...[3, 0, 1, 2].map((k) => dollars(r.pay[k])),
+      data[i][0],
+      data[i][1],
+      r.extra / 1440,
+      data[i][3],
+      dollars(r.pay[3]),
+      data[i][5],
     ]),
     ["$/h extra diurna", dollars(cents(rules.price))],
     ["$/h extra nocturna", dollars(cents(rules.night))],
@@ -465,21 +504,48 @@ $("excel").onclick = () => {
       "$/h recargo ordinario",
       rules.bonus ? dollars(cents(rules.premium)) : "Desactivado",
     ],
-    ["Total horas extra", total.extra / 1440],
   ];
   const sheet = XLSX.utils.aoa_to_sheet(values);
-  sheet["!cols"] = [30, 35, ...Array(10).fill(22)].map((wch) => ({ wch }));
+  sheet["!cols"] = [28, 32, 22, 48, 20, 68].map((wch) => ({ wch }));
   for (let i = 3; i <= 10; i++) {
-    for (const col of "DEFGH") sheet[col + i].z = "[h]:mm";
-    for (const col of "IJKL") sheet[col + i].z = '"$"0.00';
+    sheet["C" + i].z = "[h]:mm";
+    sheet["E" + i].z = '"$"0.00';
   }
-  sheet.B14.z = "[h]:mm";
-
   const book = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(book, sheet, "Semana");
+  const detail = XLSX.utils.aoa_to_sheet([
+    [
+      "Día",
+      "Entrada",
+      "Salida",
+      "Comida",
+      "Normales de día",
+      "Normales de noche",
+      "Extras de día",
+      "Extras de noche",
+      "Pago adicional",
+      "$ extras de día",
+      "$ extras de noche",
+      "$ recargo normal",
+    ],
+    ...[...rows, total].map((r, i) => [
+      data[i][0],
+      r.status || r.in,
+      r.out,
+      ...keys.map((k) => r[k] / 1440),
+      ...[3, 0, 1, 2].map((k) => dollars(r.pay[k])),
+    ]),
+  ]);
+  detail["!cols"] = [26, 34, ...Array(10).fill(22)].map((wch) => ({ wch }));
+  for (let i = 2; i <= 9; i++) {
+    for (const col of "DEFGH") detail[col + i].z = "[h]:mm";
+    for (const col of "IJKL") detail[col + i].z = '"$"0.00';
+  }
+  XLSX.utils.book_append_sheet(book, detail, "Detalle");
   XLSX.writeFile(book, "mi-semana.xlsx");
 };
 loadRules(saved.base);
 if (!window.XLSX)
   $("warning").textContent =
     "Sin conexión a SheetJS. Recarga la página con internet para usar Excel.";
+

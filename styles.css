@@ -568,3 +568,52 @@ tbody td:last-child:not([colspan]) {
     grid-column: 1/-1;
   }
 }
+
+.detail table {
+  table-layout: fixed;
+  white-space: normal;
+}
+.detail tr > :first-child {
+  width: 29%;
+  position: static;
+}
+.detail tr > :nth-child(2) {
+  text-align: left;
+  width: 45%;
+  font-weight: 700;
+}
+.detail td small {
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 400;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.detail td:nth-child(2) small:not(.ordinary) {
+  color: #146956;
+}
+.detail tfoot td {
+  background: #effaf5;
+}
+.detail td:last-child {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 600px) {
+  .detail tr > :first-child {
+    padding-left: 9px;
+    width: 31%;
+  }
+  .detail tr > :nth-child(2) {
+    width: 41%;
+  }
+  .detail td small {
+    font-size: 12px;
+  }
+  .detail td,
+  .detail th {
+    padding: 10px 5px;
+  }
+  .detail .line {
+    padding: 14px 10px;
+  }
+}
